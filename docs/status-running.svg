@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="26" viewBox="0 0 560 26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Mocked status bar: 3 running</title>
+  <rect x="0.5" y="0.5" width="559" height="25" rx="4" fill="#1f2125" stroke="#3b3f46"/>
+  
+  
+  <g transform="translate(12 6)" fill="none" stroke="#a3a8b0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2" y="4.5" width="10" height="8" rx="2"/>
+    <path d="M7 4.5V1.5"/><circle cx="7" cy="1.2" r="0.6" fill="#a3a8b0"/>
+    <path d="M0.8 8.5h1.2M12 8.5h1.2"/>
+    <path d="M5 7.8v1.4M9 7.8v1.4"/>
+  </g>
+  <text x="32" y="17.5" font-size="12" fill="#a3a8b0">3 running</text>
+</svg>

@@ -2,6 +2,18 @@
 
 An Orca plugin that tells you at a glance which bots need you.
 
+## What it looks like
+
+![Status bar item naming the bot that needs you: Needs you: Alpha](docs/status-one-needs-you.svg)
+
+![Several bots need you, shortened with +N, with the tooltip listing each ask](docs/status-several-need-you.svg)
+
+![No bot needs you: a quiet count, 3 running](docs/status-running.svg)
+
+![Status cannot be read: Bot status unavailable](docs/status-unavailable.svg)
+
+*Mocked with made-up bots. The text is what the plugin produces; the images are drawn by `node scripts/screenshots.ts`.*
+
 ## What it shows
 
 - **Status bar item, on the left.**
@@ -65,6 +77,8 @@ orca plugin check .     # validates; there is no panel to render
 npx -p typescript@5 tsc -p .
 ```
 
+To redraw the images in `docs/` after changing the status bar text: `node scripts/screenshots.ts` (Node 22.18 or newer, no install).
+
 Tests replace `src/cli.ts` with made-up bots (`src/fixtures.ts`), so they never read real bot data.
 
 ## Files
@@ -73,3 +87,4 @@ Tests replace `src/cli.ts` with made-up bots (`src/fixtures.ts`), so they never 
 - `src/status.ts`: grouping, the status bar text and tooltip, the press target and the notification rule. No I/O.
 - `src/worker.ts`: the 30 s check, the status bar, notifications and the press command.
 - `src/fixtures.ts`: made-up bots for the tests.
+- `scripts/screenshots.ts`: draws the mocked images in `docs/` from `src/status.ts`. Orca never loads it.
