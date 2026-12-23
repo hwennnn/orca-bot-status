@@ -1,0 +1,38 @@
+{
+  "manifestVersion": 2,
+  "id": "bot-status",
+  "name": "Bot status",
+  "version": "0.1.0",
+  "description": "Shows which bots need you, which are running and which are idle, in a sidebar panel and the status bar.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "bot-status",
+        "title": "Bot status",
+        "icon": "bot",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "bots",
+        "text": "Bots…",
+        "icon": "bot",
+        "tone": "neutral",
+        "tooltip": "Bot status"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
