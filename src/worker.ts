@@ -1,25 +1,39 @@
 // The worker polls bot status every 30 s (one poll at a time, backing off when the CLI fails),
-// keeps the status bar item current, sends a desktop notification when a bot newly needs you,
-// and answers the panel. It only reads, apart from opening a chat the person clicked.
+// keeps the status bar item current and sends a desktop notification when a bot newly needs you.
+// It only reads, apart from opening a bot's chat when the person presses the status bar item.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { createCliSource, CliError, type BotSource } from './cli'
-import type { Snapshot } from './protocol'
-import { groupRows, needsYouTransitions, statusBarState, type BotReading } from './status'
+import {
+  firstNeedingBot,
+  groupRows,
+  needsYouTransitions,
+  statusBarState,
+  type BotReading,
+  type Snapshot
+} from './status'
 
 export const POLL_MS = 30_000
 const MAX_BACKOFF_MS = 5 * 60_000
 export const STATUS_ITEM = 'bots'
+/** Runs when the status bar item is pressed; also in the command palette. */
+export const OPEN_COMMAND = 'open-needs-you'
 
 export type WorkerOptions = {
   source: BotSource
-  /** Poll interval; 0 turns the timer off (tests drive polls with `status.refresh`). */
+  /** Poll interval; 0 turns the timer off (tests call `poll` themselves). */
   intervalMs?: number
   now?: () => number
 }
 
 const loading: Snapshot = { state: 'loading', checkedAt: null, bots: [], unknown: [], unknownIds: [] }
 
-export function startWorker(orca: OrcaWorkerApi, options: WorkerOptions): { stop(): void } {
+export type RunningWorker = {
+  /** Polls now, or joins the poll already running; resolves with the new snapshot. */
+  poll(): Promise<Snapshot>
+  stop(): void
+}
+
+export function startWorker(orca: OrcaWorkerApi, options: WorkerOptions): RunningWorker {
   const { source } = options
   const interval = options.intervalMs ?? POLL_MS
   const now = options.now ?? Date.now
@@ -45,7 +59,6 @@ export function startWorker(orca: OrcaWorkerApi, options: WorkerOptions): { stop
     await orca.host
       .call('statusBar.update', { id: STATUS_ITEM, text: bar.text, tone: bar.tone, tooltip: bar.tooltip, visible: true })
       .catch((error: unknown) => log(`status bar update failed: ${String(error)}`))
-    orca.panels.post('status.changed', { at: next.checkedAt ?? now() })
   }
 
   async function readAll(): Promise<Snapshot> {
@@ -108,21 +121,25 @@ export function startWorker(orca: OrcaWorkerApi, options: WorkerOptions): { stop
     ;(timer as { unref?: () => void }).unref?.()
   }
 
-  orca.panels.handle('status.get', async () => snapshot)
-  orca.panels.handle('status.refresh', async () => poll())
-  orca.panels.handle('bot.open', async ({ botId }) => {
-    const bot = botsById.get(botId)
-    if (!bot) return { opened: false, reason: 'That bot is no longer listed' }
+  // Opens the home chat of the first bot the status bar names. Does nothing when no bot needs
+  // you, when its chat is closed, or when the CLI fails; returns nothing so Orca shows nothing.
+  orca.commands.register(OPEN_COMMAND, async () => {
+    const row = firstNeedingBot(snapshot)
+    const bot = row ? botsById.get(row.id) : undefined
+    if (!bot) return undefined
     try {
-      return await source.openHomeChat(bot)
+      const result = await source.openHomeChat(bot)
+      if (!result.opened) log(`did not open ${bot.name}: ${result.reason ?? 'unknown reason'}`)
     } catch (error) {
-      return { opened: false, reason: error instanceof CliError ? error.message : 'Could not open the chat' }
+      log(`could not open ${bot.name}: ${error instanceof CliError ? error.message : String(error)}`)
     }
+    return undefined
   })
 
   if (interval > 0) void poll()
 
   return {
+    poll,
     stop() {
       stopped = true
       if (timer) clearTimeout(timer)
@@ -131,7 +148,7 @@ export function startWorker(orca: OrcaWorkerApi, options: WorkerOptions): { stop
   }
 }
 
-let running: { stop(): void } | null = null
+let running: RunningWorker | null = null
 
 export default function activate(orca: OrcaWorkerApi): void {
   running = startWorker(orca, { source: createCliSource() })

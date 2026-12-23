@@ -1,7 +1,17 @@
 import { assert, test } from 'orca/testing'
 import { BOTS, ITEMS, snapshotOf } from './fixtures'
-import type { Snapshot } from './protocol'
-import { groupRows, needsYouTransitions, questionLine, statusBarState } from './status'
+import {
+  firstNeedingBot,
+  groupRows,
+  MAX_TEXT_CHARS,
+  MAX_TOOLTIP_CHARS,
+  needsYouText,
+  needsYouTransitions,
+  questionLine,
+  statusBarState,
+  type BotRow,
+  type Snapshot
+} from './status'
 
 test('groups bots in order: Needs you (newest ask first), Running, Idle (by name)', () => {
   const { rows } = groupRows(BOTS.map((bot) => ({ bot, items: ITEMS[bot.id] })))
@@ -46,22 +56,68 @@ test('question text is flattened and kept short', () => {
   assert.equal(questionLine(42), '')
 })
 
-test('status bar: counts with an attention tone when a bot needs you', () => {
-  const bar = statusBarState(snapshotOf(BOTS))
-  assert.equal(bar.text, '2 need you · 1 running')
-  assert.equal(bar.tone, 'warning')
-  assert.match(bar.tooltip, /Needs you: Beacon, Atlas/)
+const needing = (name: string, detail = 'Ship it?'): BotRow => ({ id: `id-${name}`, name, group: 'needs', detail, at: 0 })
+const ok = (bots: BotRow[]): Snapshot => ({ state: 'ok', checkedAt: 1, bots, unknown: [], unknownIds: [] })
+
+test('status bar text: 0, 1 and several bots need you', () => {
+  const none = statusBarState(snapshotOf([BOTS[2], BOTS[3]]))
+  assert.deepEqual([none.text, none.tone], ['1 running', 'neutral'])
+  const one = statusBarState(snapshotOf([BOTS[1], BOTS[2]]))
+  assert.deepEqual([one.text, one.tone], ['Needs you: Beacon', 'warning'])
+  const several = statusBarState(snapshotOf(BOTS))
+  assert.deepEqual([several.text, several.tone], ['Needs you: Beacon, Atlas', 'warning'])
 })
 
-test('status bar: singular, quiet and empty states', () => {
-  assert.equal(statusBarState(snapshotOf([BOTS[1]])).text, '1 needs you')
-  const running = statusBarState(snapshotOf([BOTS[2], BOTS[3]]))
-  assert.deepEqual([running.text, running.tone], ['1 running', 'neutral'])
+test('status bar text: too many names to fit drops whole names and counts the rest', () => {
+  const names = ['Alpha Station', 'Bravo Works', 'Charlie Desk', 'Delta Hub', 'Echo Lab', 'Foxtrot']
+  const text = needsYouText(names)
+  assert.equal(text, 'Needs you: Alpha Station, Bravo Works, Charlie Desk +3')
+  assert.ok(text.length <= MAX_TEXT_CHARS)
+  // Every name shown is whole.
+  const shown = text.replace('Needs you: ', '').replace(/ \+\d+$/, '').split(', ')
+  assert.deepEqual(shown, names.slice(0, shown.length))
+  assert.equal(statusBarState(ok(names.map((n) => needing(n)))).text, text)
+})
+
+test('status bar text: a name too long for the item falls back to a count, never a cut name', () => {
+  const long = 'N'.repeat(70)
+  assert.equal(needsYouText([long]), '1 bot needs you')
+  assert.equal(needsYouText([long, 'Beta']), '2 bots need you')
+  assert.equal(needsYouText(['Beta', long]), 'Needs you: Beta +1')
+})
+
+test('status bar: quiet, empty and unavailable states use the neutral tone', () => {
   const idle = statusBarState(snapshotOf([BOTS[3], BOTS[5]]))
   assert.deepEqual([idle.text, idle.tone], ['Bots idle', 'neutral'])
-  assert.equal(statusBarState(snapshotOf([])).text, 'No bots')
+  assert.deepEqual(
+    [statusBarState(snapshotOf([])).text, statusBarState(snapshotOf([])).tone],
+    ['No bots', 'neutral']
+  )
   const down: Snapshot = { state: 'unavailable', checkedAt: 1, reason: 'The Orca CLI was not found', bots: [], unknown: [], unknownIds: [] }
   assert.deepEqual([statusBarState(down).text, statusBarState(down).tone], ['Bot status unavailable', 'neutral'])
+})
+
+test('tooltip: one line per bot that needs you with its ask', () => {
+  const bar = statusBarState(snapshotOf(BOTS))
+  assert.equal(bar.tooltip, 'Beacon: Pick a name for the new export\nAtlas: Open the release pull request now?')
+})
+
+test('tooltip: never over 256 characters; long asks are shortened and extra bots counted', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => needing(`Bot ${i}`, `${'word '.repeat(40)}?`))
+  const tip = statusBarState(ok(rows)).tooltip
+  assert.ok(tip.length <= MAX_TOOLTIP_CHARS, `tooltip is ${tip.length} characters`)
+  const lines = tip.split('\n')
+  assert.match(lines.at(-1) ?? '', /^\+\d+ more$/)
+  assert.equal(lines.length - 1 + Number(lines.at(-1)?.match(/\d+/)?.[0]), 12)
+  for (const line of lines.slice(0, -1)) assert.ok(line.length <= 90)
+  const running = statusBarState(ok(Array.from({ length: 60 }, (_, i) => ({ ...needing(`Runner ${i}`), group: 'running' as const }))))
+  assert.ok(running.tooltip.length <= MAX_TOOLTIP_CHARS)
+})
+
+test('the press target is the first bot the text names, and none when nobody needs you', () => {
+  assert.equal(firstNeedingBot(snapshotOf(BOTS))?.name, 'Beacon')
+  assert.equal(firstNeedingBot(snapshotOf([BOTS[2], BOTS[3]])), null)
+  assert.equal(firstNeedingBot({ state: 'unavailable', checkedAt: 1, bots: [], unknown: [], unknownIds: [] }), null)
 })
 
 test('notification rule: first poll is a baseline; only new arrivals notify, once', () => {

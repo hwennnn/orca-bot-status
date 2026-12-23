@@ -1,7 +1,6 @@
-// Made-up bots for tests, checks and shots. Orca never loads this file.
+// Made-up bots for the tests. Orca never loads this file.
 import { CliError, type BotSource } from './cli'
-import type { Snapshot } from './protocol'
-import { groupRows, type RawBot, type RawItem } from './status'
+import { groupRows, type RawBot, type RawItem, type Snapshot } from './status'
 
 const T = 1_798_000_000_000
 

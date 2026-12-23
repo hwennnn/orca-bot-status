@@ -2,22 +2,19 @@
   "manifestVersion": 2,
   "id": "bot-status",
   "name": "Bot status",
-  "version": "0.1.0",
-  "description": "Shows which bots need you, which are running and which are idle, in a sidebar panel and the status bar.",
+  "version": "0.2.0",
+  "description": "Names the bots that need you in the status bar and notifies you once when a bot starts needing you.",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.300"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.ts",
   "contributes": {
-    "panels": [
+    "commands": [
       {
-        "id": "bot-status",
-        "title": "Bot status",
-        "icon": "bot",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "id": "open-needs-you",
+        "title": "Open the bot that needs you"
       }
     ],
     "statusBarItems": [
@@ -26,7 +23,9 @@
         "text": "Bots…",
         "icon": "bot",
         "tone": "neutral",
-        "tooltip": "Bot status"
+        "tooltip": "Bot status",
+        "alignment": "left",
+        "command": "open-needs-you"
       }
     ]
   },
